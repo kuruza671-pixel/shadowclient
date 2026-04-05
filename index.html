@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shadow Client PvP Leaderboard</title>
+<style>
+  /* Reset */
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0; padding: 0;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    background: #121217;
+    color: #eee;
+    overflow-x: hidden;
+    user-select: none;
+  }
+  #background {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: url('https://crafatar.com/skins/JaNvVv') no-repeat center center/cover,
+                url('https://crafatar.com/skins/Ozzzixx') no-repeat center center/contain;
+    filter: brightness(0.1) blur(8px);
+    pointer-events: none;
+    z-index: 0;
+    animation: slowParallax 60s linear infinite;
+  }
+  @keyframes slowParallax {
+    0% { background-position: center top, center bottom; }
+    50% { background-position: center bottom, center top; }
+    100% { background-position: center top, center bottom; }
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    background: rgba(18, 18, 23, 0.8);
+    backdrop-filter: saturate(180%) blur(12px);
+    border-bottom: 1px solid #3600ff66;
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+  }
+  header h1 {
+    font-weight: 700;
+    font-size: 1.6rem;
+    color: #8b60ff;
+    user-select: none;
+  }
+  nav {
+    display: flex;
+    gap: 0.8rem;
+  }
+  nav button {
+    background: transparent;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 9999px;
+    color: #aaa;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    user-select: none;
+  }
+  nav button.active, nav button:hover {
+    background: #6e4dffcc;
+    color: #fff;
+    box-shadow: 0 0 12px #9f7eff;
+  }
+  main {
+    padding: 1rem 1rem 6rem;
+    max-width: 900px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 5;
+  }
+
+  /* Player Cards */
+  .player-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .player-card {
+    background: rgba(50, 15, 120, 0.8);
+    backdrop-filter: saturate(180%) blur(8px);
+    border-radius: 1rem;
+    padding: 0.8rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 0 15px #7d4fff88;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .player-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0 24px #b590ffcc;
+  }
+  .player-card:active {
+    transform: scale(0.97);
+    box-shadow: 0 0 36px #cfafffdd;
+  }
+
+  .rank {
+    font-weight: 900;
+    font-size: 1.6rem;
+    width: 40px;
+    color: #bb8aff;
+    user-select: none;
+    flex-shrink: 0;
+    text-align: center;
+  }
+  .rank.top-1 {
+    color: #ffc04d;
+    font-size: 2rem;
+    text-shadow: 0 0 8px #ffc04dbb;
+  }
+  .rank.top-2 {
+    color: #cfcfcf;
+    font-size: 1.8rem;
+    text-shadow: 0 0 8px #cfcfcfbb;
+  }
+  .rank.top-3 {
+    color: #dfb35d;
+    font-size: 1.7rem;
+    text-shadow: 0 0 8px #dfb35dbb;
+  }
+
+  .avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 0 12px #8455ffcc;
+  }
+  .avatar img {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+  }
+
+  .username {
+    font-weight: 700;
+    font-size: 1.2rem;
+    color: #d1c4ff;
+    user-select: text;
+  }
+
+  .tiers {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 40vw;
+  }
+  .tier-badge {
+    background: rgba(110, 77, 255, 0.4);
+    border-radius: 0.5rem;
+    color: white;
+    font-weight: 700;
+    font-size: 0.75rem;
+    padding: 3px 8px;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 0 4px #9f7effaa;
+  }
+  .tier-badge.ht {
+    background: linear-gradient(45deg, #a074ff, #d3aaff);
+    box-shadow: 0 0 6px #bb8affdd;
+  }
+  .tier-badge.lt {
+    background: linear-gradient(45deg, #7460ff, #9f7eff);
+    box-shadow: 0 0 6px #7d4fffcc;
+  }
+
+  /* Scrollbar for tiers */
+  .tiers::-webkit-scrollbar {
+    height: 6px;
+  }
+  .tiers::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .tiers::-webkit-scrollbar-thumb {
+    background: #7d4fffcc;
+    border-radius: 12px;
+  }
+
+  /* Search bar */
+  #searchBar {
+    margin-bottom: 1rem;
+    width: 100%;
+    max-width: 420px;
+    padding: 0.5rem 1rem;
+    font-size: 1rem;
+    border-radius: 12px;
+    border: none;
+    background: rgba(80, 50, 150, 0.2);
+    color: #eee;
+    outline: none;
+    box-shadow: inset 0 0 5px #7d4fffcc;
+  }
+
+  /* Footer */
+  footer {
+    position: fixed;
+    bottom: 0;
+    width: 100vw;
+    background: rgba(18, 18, 23, 0.9);
+    backdrop-filter: saturate(180%) blur(12px);
+    border-top: 1px solid #3600ff66;
+    color: #9c88ffcc;
+    font-size: 0.9rem;
+    padding: 0.5rem 1rem;
+    text-align: center;
+    user-select: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    z-index: 10;
+  }
+  footer a.button {
+    background: linear-gradient(90deg, #6e4dff, #a074ff);
+    padding: 0.4rem 1rem;
+    border-radius: 9999px;
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 0 8px #9f7effcc;
+    user-select: none;
+    transition: all 0.3s ease;
+  }
+  footer a.button:hover {
+    box-shadow: 0 0 20px #d3aaff;
+  }
+
+  /* Floating purple particles */
+  #particles {
+    position: fixed;
+    pointer-events: none;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 1;
+    overflow: hidden;
+  }
+  .particle {
+    position: absolute;
+    background: rgba(150, 100, 255, 0.3);
+    border-radius: 50%;
+    filter: drop-shadow(0 0 4px #b996ffaa);
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(100vh) scale(0.4); opacity: 1; }
+    100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    main {
+      padding: 1rem;
+      max-width: 100vw;
+    }
+    .tiers {
+      max-width: 60vw;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="background"></div>
+<div id="particles"></div>
+<header>
+  <h1>Leaderboard</h1>
+  <nav id="gamemodeTabs">
+    <!-- buttons injected by JS -->
+  </nav>
+</header>
+<main>
+  <input type="text" id="searchBar" placeholder="Search player username…" autocomplete="off" />
+  <div class="player-list" id="playerList"></div>
+</main>
+<footer>
+  <a class="button" href="https://officialshadowclient.netlify.app" target="_blank" rel="noopener noreferrer">Download Shadow Client</a>
+  <a class="button" href="https://discord.gg/hPPEGsXJK9" target="_blank" rel="noopener noreferrer">Join Discord</a>
+  <div style="opacity: 0.5; font-size: 0.85rem;">Owners: JaNvVv and Ozzzixx</div>
+</footer>
+
+<script>
+  const GAMEMODES = ['Crystal', 'SMP', 'Sword', 'Netherite Pot', 'Diamond Pot', 'Mace', 'UHC', 'Axe'];
+
+  // Tier order and points per your system:
+  // HT1 > LT1 > HT2 > LT2 > ... > LT5
+  const TIERS_ORDER = [
+    'HT1','LT1',
+    'HT2','LT2',
+    'HT3','LT3',
+    'HT4','LT4',
+    'HT5','LT5',
+  ];
+  const TIER_POINTS = {
+    'HT1': 60, 'LT1': 45,
+    'HT2': 30, 'LT2': 20,
+    'HT3': 10, 'LT3': 6,
+    'HT4': 4,  'LT4': 3,
+    'HT5': 2,  'LT5': 1,
+  };
+
+  // Generate 10,000 Minecraft usernames and data
+  // For demo, generate random usernames and skins using Crafatar avatars (random UUIDs)
+  // Player 1 has all gamemodes HT2 tier
+  // Others have random tiers and random subset of gamemodes
+
+  // Helper to generate random Minecraft-like usernames
+  function randomUsername() {
+    const syllables = ['ja','nv','v','oz','zx','xi','xx','el','me','real','mc','pro','min','craft','pixel','sky','block','cube','build','mine'];
+    let name = '';
+    let count = Math.floor(Math.random() * 3) + 2; // 2-4 syllables
+    for(let i=0; i<count; i++) {
+      name += syllables[Math.floor(Math.random() * syllables.length)];
+    }
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  // Generate UUIDv4 (for skins)
+  function generateUUID() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+      var r = Math.random()*16|0, v = c=='x'?r:(r&0x3|0x8);
+      return v.toString(16);
+    });
+  }
+  // Build Crafatar skin url from UUID
+  function skinUrl(uuid) {
+    return `https://crafatar.com/avatars/${uuid}?size=48&overlay`;
+  }
+
+  // Random tier for normal players
+  function randomTier() {
+    const tiers = ['HT1','LT1','HT2','LT2','HT3','LT3','HT4','LT4','HT5','LT5'];
+    return tiers[Math.floor(Math.random() * tiers.length)];
+  }
+  // Random subset of gamemodes
+  function randomGamemodes() {
+    const count = Math.floor(Math.random() * GAMEMODES.length) + 1; // 1 to 8
+    const shuffled = GAMEMODES.slice().sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, count);
+  }
+
+  // Generate 10,000 players
+  const players = [];
+  for(let i=0; i<10000; i++) {
+    const uuid = generateUUID();
+    const username = i===0 ? 'JaNvVvOzzzixx' : randomUsername();
+    const tiers = {};
+    let gamemodesTested = (i === 0) ? GAMEMODES : randomGamemodes();
+
+    gamemodesTested.forEach(gm => {
+      tiers[gm] = (i === 0) ? 'HT2' : randomTier();
+    });
+
+    // Calculate total points
+    let totalPoints = 0;
+    for(const gm in tiers) {
+      totalPoints += TIER_POINTS[tiers[gm]];
+    }
+
+    players.push({
+      id: i+1,
+      username,
+      uuid,
+      tiers,
+      totalPoints
+    });
+  }
+
+  // Sort players by highest tier & points for currently selected gamemode
+  // Sorting helper - compare tiers by TIERS_ORDER index
+  function tierCompare(a,b) {
+    const ia = TIERS_ORDER.indexOf(a);
+    const ib = TIERS_ORDER.indexOf(b);
+    return ia - ib;
+  }
+  // Sort players for a gamemode
+  function sortPlayers(gamemode) {
+    return players.slice().sort((a,b) => {
+      const ta = a.tiers[gamemode] || 'LT5';
+      const tb = b.tiers[gamemode] || 'LT5';
+      const compTier = tierCompare(ta, tb);
+      if(compTier !== 0) return compTier;
+      const pa = TIER_POINTS[ta];
+      const pb = TIER_POINTS[tb];
+      return pb - pa;
+    });
+  }
+
+  // Create tier badges
+  function createTierBadge(tier) {
+    const el = document.createElement('div');
+    el.className = 'tier-badge';
+    if(tier.startsWith('HT')) el.classList.add('ht'); else el.classList.add('lt');
+    el.textContent = tier;
+    return el;
+  }
+
+  // Create avatar img
+  function createAvatar(uuid) {
+    const div = document.createElement('div');
+    div.className = 'avatar';
+    const img = document.createElement('img');
+    img.src = skinUrl(uuid);
+    img.alt = 'avatar';
+    div.appendChild(img);
+    return div;
+  }
+
+  // Render player card
+  function renderPlayerCard(player, gamemode, rank) {
+    const card = document.createElement('div');
+    card.className = 'player-card';
+    if(rank === 1) card.querySelector?.classList?.add('top-1');
+    else if(rank === 2) card.classList.add('top-2');
+    else if(rank === 3) card.classList.add('top-3');
+
+    // Rank
+    const rankEl = document.createElement('div');
+    rankEl.className = 'rank';
+    if(rank === 1) rankEl.classList.add('top-1');
+    if(rank === 2) rankEl.classList.add('top-2');
+    if(rank === 3) rankEl.classList.add('top-3');
+    rankEl.textContent = rank+'.';
+    card.appendChild(rankEl);
+
+    // Avatar
+    card.appendChild(createAvatar(player.uuid));
+
+    // Username
+    const usernameEl = document.createElement('div');
+    usernameEl.className = 'username';
+    usernameEl.textContent = player.username;
+    card.appendChild(usernameEl);
+
+    // Tiers container
+    const tiersContainer = document.createElement('div');
+    tiersContainer.className = 'tiers';
+
+    // All gamemodes badges for this player
+    GAMEMODES.forEach(gm => {
+      const tier = player.tiers[gm] || 'LT5';
+      const badge = createTierBadge(tier);
+      badge.title = gm + ': ' + tier;
+      tiersContainer.appendChild(badge);
+    });
+    card.appendChild(tiersContainer);
+
+    return card;
+  }
+
+  // Populate gamemode
